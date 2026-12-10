@@ -87,7 +87,7 @@ func newServer(root, projectsDir string) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	engine := build.Engine{Root: root}
+	engine := build.Engine{Root: root, TempParent: filepath.Dir(projectsDir)}
 	server := &Server{
 		root: root, projectsDir: projectsDir, templates: tmpl,
 		build: func(ctx context.Context, projectPath string, formats []build.Format, outputDir string) ([]build.Artifact, error) {

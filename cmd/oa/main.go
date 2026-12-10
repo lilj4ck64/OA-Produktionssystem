@@ -59,6 +59,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return runGUI(args[1:], stdout, stderr)
 	case "serve":
 		return runServe(args[1:], stdout, stderr)
+	case "server":
+		return runProtectedServerCommand(args[1:], stdout, stderr)
 	case "-h", "--help", "help":
 		printUsage(stdout)
 		return exitOK
@@ -77,6 +79,7 @@ func printUsage(w io.Writer) {
 	fmt.Fprintln(w, "  build <Projekt> --format FORMAT [--format FORMAT ...] [--output ORDNER]")
 	fmt.Fprintln(w, "  gui  Lokale Browser-GUI mit temporären Arbeitsdaten starten")
 	fmt.Fprintln(w, "  serve [--listen LOOPBACK:PORT]  Server mit temporären Arbeitsdaten starten")
+	fmt.Fprintln(w, "  server <init|user|tls|start|certificate>  Geschützten Netzwerkserver verwalten")
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, "Formate: print-pdf, web-pdf, epub")
 }
@@ -184,6 +187,9 @@ func runBuild(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		fmt.Fprintf(stderr, "Anwendungsressourcen nicht gefunden: %v\n", err)
 		return exitFailure
+	}
+	if strings.TrimSpace(outputDir) == "" {
+		outputDir = filepath.Join(root, "Outputs")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()

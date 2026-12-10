@@ -1,47 +1,28 @@
 # OA-Satzsystem
 
-Das OA-Satzsystem ist eine plattformübergreifende Open-Source-Anwendung zur
-Erstellung wissenschaftlicher Publikationen. Aus XML-Dateien in BITS-Struktur
-erzeugt es Print-PDF, Web-PDF und EPUB. Dafür sind keine Kenntnisse der
-zugrunde liegenden Satzwerkzeuge erforderlich.
+Das OA-Satzsystem erzeugt aus wissenschaftlichen Publikationen im
+BITS-2.2-XML-Format ein Print-PDF, ein Web-PDF und ein EPUB.
 
-Die Ausgabe basiert auf standardisierten Stylesheets. Gestaltungsvorgaben
-können über die Konfigurationsdateien im Ordner `Stylesheets` angepasst werden.
+## Schnellstart
 
-## Anwendung
+1. Passendes Paket unter
+   [Releases](https://github.com/lilj4ck64/OA-Produktionssystem/releases)
+   herunterladen und entpacken.
+2. `OA-Satzsystem` beziehungsweise `OA-Satzsystem.exe` starten.
+3. Projektordner auswählen oder eine Projekt-ZIP importieren.
+4. Ausgabeformate wählen und den Build starten.
+5. Ergebnisse in der Vorschau prüfen.
 
-Veröffentlichte Pakete stehen unter
-[Releases](https://github.com/lilj4ck64/OA-Produktionssystem/releases) für
-Windows x64, Linux x64 und macOS ARM64 zur Verfügung. Sie enthalten alle
-benötigten Werkzeuge; eine separate Installation von Go oder Java ist nicht
-erforderlich.
+Die lokale Anwendung speichert Publikationen im Ordner `Outputs` und
+vollständige Protokolle im Ordner `Log` neben der Anwendung. Die Release-Pakete
+enthalten alle benötigten Werkzeuge; Go und Java müssen nicht separat
+installiert werden.
 
-Nach dem Entpacken wird die lokale Anwendung über `OA-Satzsystem`
-beziehungsweise `OA-Satzsystem.exe` gestartet. Die Bedienoberfläche öffnet sich
-im Browser. Dort kann ein Projektordner direkt oder alternativ als ZIP-Datei
-importiert werden. Die fertigen Dateien werden im Ordner `Outputs` neben der
-Anwendung gespeichert. Vollständige Logs liegen im Ordner `Log` als
-`Projektname_Datum_Uhrzeit.log`.
-
-Nach einem Build lassen sich Print- und Web-PDF direkt in der Ergebnisansicht
-prüfen. Für EPUB steht eine integrierte Vorschau mit Abschnittsnavigation und
-Schriftgrößenwahl bereit.
-
-Die Server-GUI akzeptiert ausschließlich ZIP-Dateien. Uploads sind auf 2 GiB,
-einzelne entpackte Dateien auf 1 GiB, der gesamte entpackte Inhalt auf 8 GiB und
-Archive auf 100.000 Einträge begrenzt. Publikationsdateien und Logs werden dort
-zum Download angeboten; ein Log steht auch bei fehlgeschlagenen Builds oder
-Importen bereit, sofern es erfolgreich gespeichert werden konnte.
-
-Der Ordner `Example/Musterbuch` enthält ein vollständiges Beispielprojekt.
-
-Beim Import wird ein Projekt nur übernommen, wenn seine Dateistruktur passt und
-die XML-Validierung erfolgreich ist. Andernfalls öffnet die GUI das
-Validierungslog.
+Ein vollständiges Beispiel liegt unter `Example/Musterbuch`.
 
 ## Projektstruktur
 
-Ein Projekt muss den gleichen Namen wie seine XML-Datei tragen:
+Projektordner und XML-Datei müssen denselben Namen haben:
 
 ```text
 Musterbuch/
@@ -51,21 +32,22 @@ Musterbuch/
     └── Images/
 ```
 
-## Kommandozeile
+Beim Import werden die Struktur sowie – sofern installiert – die
+BITS-2.2-DTD und `Schema/schematron.sch` geprüft. Strukturfehler verhindern den
+Import. XML-Validierungsfehler zeigt die GUI an; nach Bestätigung kann das
+Projekt dennoch gebaut werden.
 
-Neben der grafischen Oberfläche steht das Programm `oa` für die
-Kommandozeile zur Verfügung:
+## Kommandozeile
 
 ```text
 oa validate <projekt>
 oa build <projekt> --format <format> [--format <format> ...] [--output <ordner>]
 oa gui
 oa serve [--listen <loopback-adresse:port>]
+oa server <init|user|tls|start|certificate>
 ```
 
-Unterstützte Formate sind `print-pdf`, `web-pdf` und `epub`. Wird kein
-Ausgabeordner angegeben, legt das Programm die Dateien im Unterordner
-`Outputs` des Projekts ab.
+Unterstützte Formate: `print-pdf`, `web-pdf`, `epub`.
 
 Beispiel:
 
@@ -73,29 +55,38 @@ Beispiel:
 oa build Example/Musterbuch --format print-pdf --format web-pdf --format epub
 ```
 
-`oa gui` startet die lokale Browseroberfläche. `oa serve` startet die
-ZIP-basierte Server-GUI standardmäßig auf `127.0.0.1:8080`; aus
-Sicherheitsgründen werden nur Loopback-Adressen wie `127.0.0.1`, `localhost`
-oder `::1` akzeptiert. Eine Übersicht aller Befehle zeigt `oa help`.
+Ohne `--output` schreibt die CLI in den zentralen Ordner `Outputs` neben der
+Anwendung. `oa help` zeigt die Befehlsübersicht.
 
-## Validierung
+## Netzwerkserver
 
-Importe und `oa validate` prüfen zuerst die Projektstruktur. Anschließend wird
-die XML-Datei gegen die BITS-2.2-DTD und danach gegen `Schema/schematron.sch`
-validiert, sofern das jeweilige Schema installiert ist. Fehlende Schema-Dateien
-überspringen nur die zugehörige Validierung und brechen den Import nicht ab.
-DTD- oder Schematronfehler werden beim Import angezeigt, verhindern aber nicht,
-dass das Projekt übernommen und nach einer Bestätigung gebaut wird.
-Eine `DOCTYPE`-Angabe in der XML-Datei wird
-ignoriert; für die DTD-Prüfung wird ausschließlich
-`Schema/BITS-2-2-DTD/BITS-book2-2.dtd` verwendet.
+`oa serve` stellt die ZIP-basierte Oberfläche nur lokal auf
+`127.0.0.1:8080` bereit. Für einen geschützten Server im privaten Netz enthält
+das Release Caddy als HTTPS-Proxy:
+
+```text
+oa server init
+oa server user add anna
+oa server start
+```
+
+Standardmäßig ist der Server anschließend unter `https://oa-satzsystem`
+vorgesehen. Dafür müssen DNS-Auflösung und Vertrauen in Caddys internes
+Stammzertifikat durch die zuständige Administration eingerichtet werden. Für
+den regulären Betrieb kann stattdessen ein vorhandenes Zertifikat konfiguriert
+werden:
+
+```text
+oa server tls provided --name oa-satzsystem.example.org --cert server-chain.pem --key server-key.pem
+oa server start
+```
+
+Nur Port 443 ist für Clients erforderlich. Der Server akzeptiert Projekte als
+ZIP und stellt Ergebnisse sowie Logs zum Download bereit.
 
 ## Entwicklung
 
-Für die Entwicklung werden Go gemäß `go.mod` und JDK 21 benötigt. Die
-Java-Bibliotheken und die gebündelte Laufzeitumgebung werden einmalig mit
-Gradle bereitgestellt. Die BITS-2.2-DTD wird dabei von der offiziellen
-NLM-Quelle heruntergeladen und lokal in `Schema/BITS-2-2-DTD` entpackt:
+Voraussetzungen: Go gemäß `go.mod` und JDK 21.
 
 ```powershell
 cd java-toolchain
@@ -104,19 +95,13 @@ cd ..
 go run ./cmd/oa gui
 ```
 
-Unter Linux und macOS wird `./gradlew` anstelle von `gradlew.bat` verwendet.
-Die heruntergeladene DTD wird nicht mit Git versioniert. Nach einem frischen
-Checkout kann sie jederzeit separat wiederhergestellt werden:
-
-```powershell
-cd java-toolchain
-.\gradlew.bat syncBitsDtd
-```
+Unter Linux und macOS wird `./gradlew` verwendet. Konzept, Architektur,
+Technologieentscheidungen und Build-Workflows beschreibt
+[ANALYSE.md](ANALYSE.md).
 
 ## Lizenz
 
 Copyright (C) 2021 HTWK Leipzig, Projekt OA-STRUKTKOMM
 
-Das OA-Satzsystem ist freie Software und wird unter der GNU General Public
-License Version 3 veröffentlicht. Weitere Informationen enthält die Datei
+Veröffentlicht unter der GNU General Public License Version 3. Siehe
 [LICENSE](LICENSE).

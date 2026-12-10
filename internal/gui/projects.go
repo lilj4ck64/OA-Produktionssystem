@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"mime/multipart"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -92,11 +91,8 @@ func (s *Server) importProject(w http.ResponseWriter, r *http.Request) {
 		limits = serverImportLimits
 		r.Body = http.MaxBytesReader(w, r.Body, maxServerRequestSize)
 	}
-	file, header, err := r.FormFile("project")
+	reader, err := r.MultipartReader()
 	if err != nil {
-		if r.MultipartForm != nil {
-			_ = r.MultipartForm.RemoveAll()
-		}
 		message := "ZIP-Datei fehlt oder ist ungültig."
 		if s.localHost == "" {
 			message = "ZIP-Datei fehlt, ist ungültig oder überschreitet die maximale Uploadgröße von 2 GiB."
@@ -104,15 +100,34 @@ func (s *Server) importProject(w http.ResponseWriter, r *http.Request) {
 		s.redirectError(w, r, message)
 		return
 	}
-	defer file.Close()
-	if r.MultipartForm != nil {
-		defer r.MultipartForm.RemoveAll()
+	var file io.Reader
+	var filename string
+	for {
+		part, partErr := reader.NextPart()
+		if partErr == io.EOF {
+			break
+		}
+		if partErr != nil {
+			s.redirectError(w, r, "ZIP-Datei ist ungültig oder unvollständig.")
+			return
+		}
+		if part.FormName() == "project" && part.FileName() != "" {
+			file = part
+			filename = part.FileName()
+			defer part.Close()
+			break
+		}
+		_ = part.Close()
+	}
+	if file == nil {
+		s.redirectError(w, r, "ZIP-Datei fehlt oder ist ungültig.")
+		return
 	}
 	projectsDir := s.projectsDir
 	var validationLog []string
 	var validationWarning error
 	s.projectMu.Lock()
-	name, err := importZIP(file, header, projectsDir, limits, func(path string) error {
+	name, err := importZIP(file, filename, projectsDir, limits, func(path string) error {
 		var fatalErr error
 		validationLog, validationWarning, fatalErr = s.validateImportedProject(r.Context(), path)
 		return fatalErr
@@ -120,7 +135,7 @@ func (s *Server) importProject(w http.ResponseWriter, r *http.Request) {
 	s.projectMu.Unlock()
 	if err != nil {
 		if name == "" {
-			name = strings.TrimSuffix(filepath.Base(header.Filename), filepath.Ext(header.Filename))
+			name = strings.TrimSuffix(filepath.Base(filename), filepath.Ext(filename))
 		}
 		id := s.recordImportFailure(name, validationLog, err)
 		http.Redirect(w, r, "/jobs/"+id, http.StatusSeeOther)
@@ -270,11 +285,14 @@ func (s *Server) folderImportWarningResponse(w http.ResponseWriter, r *http.Requ
 	http.Redirect(w, r, reportURL, http.StatusSeeOther)
 }
 
-func importZIP(file multipart.File, header *multipart.FileHeader, projectsDir string, limits importLimits, validate func(string) error) (string, error) {
-	if !strings.EqualFold(filepath.Ext(header.Filename), ".zip") {
+func importZIP(file io.Reader, filename, projectsDir string, limits importLimits, validate func(string) error) (string, error) {
+	if !strings.EqualFold(filepath.Ext(filename), ".zip") {
 		return "", fmt.Errorf("nur ZIP-Dateien werden unterstützt")
 	}
-	temp, err := os.CreateTemp("", "oa-import-*.zip")
+	// Keep the uploaded archive inside the process-owned workspace. A normal
+	// request removes it immediately; after a hard crash the existing orphaned
+	// server-area cleanup removes it together with the rest of the workspace.
+	temp, err := os.CreateTemp(projectsDir, ".oa-import-*.zip")
 	if err != nil {
 		return "", err
 	}
@@ -456,7 +474,7 @@ func (s *Server) validateImportedProject(ctx context.Context, path string) ([]st
 	if err != nil {
 		return logLines, nil, fmt.Errorf("Projektstruktur ungültig: %w", err)
 	}
-	if err := (build.Engine{Root: s.root}).ValidateXML(ctx, pub.XML); err != nil {
+	if err := (build.Engine{Root: s.root, TempParent: filepath.Dir(s.projectsDir)}).ValidateXML(ctx, pub.XML); err != nil {
 		return logLines, err, nil
 	}
 	return logLines, nil, nil

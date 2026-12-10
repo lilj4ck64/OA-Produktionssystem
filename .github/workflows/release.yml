@@ -46,7 +46,9 @@ jobs:
       - name: Build Java libraries and minimal runtime
         shell: bash
         run: |
-          bash java-toolchain/gradlew -p java-toolchain syncRuntimeLibs jlinkRuntime syncBitsDtd
+          bash java-toolchain/gradlew -p java-toolchain \
+            -PcaddyOs=${{ matrix.goos }} -PcaddyArch=${{ matrix.goarch }} \
+            syncRuntimeLibs jlinkRuntime syncBitsDtd syncCaddy
       - name: Assemble package
         shell: bash
         env:
@@ -70,6 +72,9 @@ jobs:
           go build -trimpath -ldflags="$gui_ldflags" -o "dist/$package/$gui_binary" ./cmd/oa
           cp -R java-toolchain/build/stage/lib "dist/$package/lib"
           cp -R java-toolchain/build/stage/runtime "dist/$package/runtime"
+          cp java-toolchain/build/stage/caddy/caddy* "dist/$package/"
+          mkdir -p "dist/$package/licenses"
+          cp java-toolchain/build/stage/caddy/LICENSE "dist/$package/licenses/CADDY-LICENSE"
           cp -R Stylesheets Shared Schema "dist/$package/resources/"
           cp -R Example "dist/$package/"
           cp README.md "dist/$package/"

@@ -78,6 +78,19 @@ func (s *Server) maintainTemporaryData(ctx context.Context, marker string) {
 	}
 }
 
+func keepTemporaryAreaAlive(ctx context.Context, marker string) {
+	ticker := time.NewTicker(defaultCleanupInterval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case now := <-ticker.C:
+			_ = os.Chtimes(marker, now, now)
+		}
+	}
+}
+
 func (s *Server) cleanupExpiredJobs(now time.Time) {
 	type candidate struct {
 		id   string

@@ -17,7 +17,7 @@ import (
 // Run starts the GUI with a process-owned temporary project area on loopback
 // and opens it in the default browser.
 func Run(ctx context.Context, root string, stdout io.Writer) (returnErr error) {
-	workspace, err := os.MkdirTemp("", "oa-gui-workspace-*")
+	workspace, marker, err := createServerArea(os.TempDir())
 	if err != nil {
 		return fmt.Errorf("temporären GUI-Arbeitsbereich anlegen: %w", err)
 	}
@@ -43,6 +43,7 @@ func Run(ctx context.Context, root string, stdout io.Writer) (returnErr error) {
 	server.lifecycle = newLocalLifecycle(2*time.Minute, 4*time.Second)
 	workerCtx, stopWorker := context.WithCancel(ctx)
 	server.startWorker(workerCtx)
+	go keepTemporaryAreaAlive(workerCtx, marker)
 	defer func() {
 		stopWorker()
 		server.workerWG.Wait()
