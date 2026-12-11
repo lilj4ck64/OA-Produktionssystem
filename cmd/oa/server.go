@@ -20,7 +20,12 @@ func runProtectedServerCommand(args []string, stdout, stderr io.Writer) int {
 		printServerUsage(stderr)
 		return exitUsage
 	}
-	paths, err := serverproxy.DefaultPaths()
+	root, err := findApplicationRoot()
+	if err != nil {
+		fmt.Fprintf(stderr, "Anwendungsressourcen nicht gefunden: %v\n", err)
+		return exitFailure
+	}
+	paths, err := serverproxy.DefaultPaths(root)
 	if err != nil {
 		fmt.Fprintf(stderr, "Serverkonfiguration fehlgeschlagen: %v\n", err)
 		return exitFailure

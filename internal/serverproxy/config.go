@@ -50,12 +50,12 @@ type Paths struct {
 	CaddyConfig     string
 }
 
-func DefaultPaths() (Paths, error) {
-	base, err := os.UserConfigDir()
+func DefaultPaths(applicationRoot string) (Paths, error) {
+	root, err := filepath.Abs(applicationRoot)
 	if err != nil {
-		return Paths{}, fmt.Errorf("Benutzer-Konfigurationsordner bestimmen: %w", err)
+		return Paths{}, fmt.Errorf("Anwendungsordner bestimmen: %w", err)
 	}
-	directory := filepath.Join(base, "oa-satzsystem", "server")
+	directory := filepath.Join(root, "server")
 	return Paths{
 		Directory:       directory,
 		ConfigFile:      filepath.Join(directory, "server-config.json"),

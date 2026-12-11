@@ -18,6 +18,10 @@ vollständige Protokolle im Ordner `Log` neben der Anwendung. Die Release-Pakete
 enthalten alle benötigten Werkzeuge; Go und Java müssen nicht separat
 installiert werden.
 
+Caddy-Konfiguration und interne Zertifikatsdaten liegen im Ordner `server`
+neben den Programmen. Beim Löschen des Anwendungsordners werden sie mit
+entfernt. Extern konfigurierte TLS-Dateien bleiben an ihrem Speicherort.
+
 Ein vollständiges Beispiel liegt unter `Example/Musterbuch`.
 
 ## Projektstruktur
